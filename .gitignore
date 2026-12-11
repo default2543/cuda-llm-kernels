@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+build/
+*.so
+*.o
+*.ncu-rep
+*.nsys-rep
+.ipynb_checkpoints/
+.venv/

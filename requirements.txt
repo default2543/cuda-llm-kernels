@@ -1,0 +1,5 @@
+torch
+ninja          # required by torch's JIT extension loader
+numpy
+matplotlib     # bench/plot_results.py
+transformers   # milestone 6: GPT-2 weights and tokenizer
