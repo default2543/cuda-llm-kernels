@@ -94,10 +94,47 @@ torch::Tensor sum_shared(torch::Tensor x) {
 //   - The first warp reduces those partials the same way.
 //   - Thread 0 atomicAdds the block total into *out.
 // ---------------------------------------------------------------------------
+__global__ void sum_shuffle_kernel(const float* __restrict__ x, float* out, int n) {
+    __shared__ float smem[8];   // one slot per warp (256 threads / 32 = 8 warps)
+
+    // Load: each thread picks up one number.
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    float v = (i < n) ? x[i] : 0;
+
+    // Round 1: every warp adds up its own 32 numbers. Total ends in its first thread.
+    for (int j = 16; j > 0; j = j / 2) {
+        v = v + __shfl_down_sync(0xffffffff, v, j);
+    }
+
+    // The first thread of each warp writes the warp's total to shared memory.
+    if (threadIdx.x % 32 == 0) {
+        smem[threadIdx.x / 32] = v;
+    }
+    __syncthreads();   // wait until all 8 totals are written
+
+    // Round 2: the first warp adds up the 8 totals.
+    if (threadIdx.x < 32) {
+        v = (threadIdx.x < 8) ? smem[threadIdx.x] : 0;
+        for (int j = 4; j > 0; j = j / 2) {
+            v = v + __shfl_down_sync(0xffffffff, v, j);
+        }
+        // Thread 0 now holds the block's total.
+        if (threadIdx.x == 0) {
+            atomicAdd(out, v);
+        }
+    }
+}
+
 torch::Tensor sum_shuffle(torch::Tensor x) {
     check_input(x);
-    TORCH_CHECK(false, "sum_shuffle: not implemented yet");
-    return x;  // unreachable
+    auto out = torch::zeros({1}, x.options());
+    const int n = static_cast<int>(x.numel());
+    const int threads = 256;  // must be 8 warps, to match smem in the kernel
+    const int blocks = (n + threads - 1) / threads;
+    auto stream = at::cuda::getCurrentCUDAStream();
+    sum_shuffle_kernel<<<blocks, threads, 0, stream>>>(x.data_ptr<float>(), out.data_ptr<float>(), n);
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+    return out;
 }
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
