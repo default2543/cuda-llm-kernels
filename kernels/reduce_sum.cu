@@ -53,10 +53,35 @@ torch::Tensor sum_atomic(torch::Tensor x) {
 //   - __syncthreads() between steps.
 //   - Thread 0 atomicAdds smem[0] into *out.
 // ---------------------------------------------------------------------------
+__global__ void sum_shared_kernel(const float* __restrict__ x, float* out, int n) {
+    __shared__ float smem[256];   // one table per block, one slot per thread
+
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    smem[threadIdx.x] = (i < n) ? x[i] : 0;
+    __syncthreads();   
+
+    for(int j = blockDim.x / 2; j > 0; j = j / 2){
+        if (threadIdx.x < j){
+            smem[threadIdx.x] = smem[threadIdx.x] + smem[threadIdx.x + j];
+        }
+        __syncthreads();
+    }
+    if (threadIdx.x < 1){
+        atomicAdd(out,smem[0]);
+    }
+
+}
+
 torch::Tensor sum_shared(torch::Tensor x) {
     check_input(x);
-    TORCH_CHECK(false, "sum_shared: not implemented yet");
-    return x;  // unreachable
+    auto out = torch::zeros({1}, x.options());
+    const int n = static_cast<int>(x.numel());
+    const int threads = 256;  // must match the size of smem in the kernel
+    const int blocks = (n + threads - 1) / threads;
+    auto stream = at::cuda::getCurrentCUDAStream();
+    sum_shared_kernel<<<blocks, threads, 0, stream>>>(x.data_ptr<float>(), out.data_ptr<float>(), n);
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+    return out;
 }
 
 // ---------------------------------------------------------------------------
