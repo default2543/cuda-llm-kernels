@@ -6,7 +6,7 @@ Hand-written CUDA kernels for GPT-2 inference, benchmarked against cuBLAS and Py
 
 ## Milestones
 
-- [ ] 1. CUDA basics: vector add, sum reduction (atomics → shared memory → warp shuffles)
+- [x] 1. CUDA basics: vector add, sum reduction (atomics → shared memory → warp shuffles)
 - [ ] 2. Softmax (two-pass and online), LayerNorm, GELU + bias
 - [ ] 3. Matmul v1–v5: naive → coalesced → shared-memory tiling → register blocking → vectorized
 - [ ] 4. GEMV for decode, plus a roofline comparison with matmul
