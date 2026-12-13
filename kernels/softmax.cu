@@ -123,7 +123,7 @@ __global__ void softmax_kernel(const float* __restrict__ x,
     //   Hint: every thread must make this call, even one with no columns.
     float m = block_reduce<true>(local_max);
 
-    __syncthreads();
+    
 
 
 
