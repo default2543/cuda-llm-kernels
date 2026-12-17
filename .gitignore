@@ -7,3 +7,6 @@ build/
 *.nsys-rep
 .ipynb_checkpoints/
 .venv/
+venv/
+data_smoke/
+data/

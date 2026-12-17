@@ -3,3 +3,5 @@ ninja          # required by torch's JIT extension loader
 numpy
 matplotlib     # bench/plot_results.py
 transformers   # milestone 6: GPT-2 weights and tokenizer
+datasets       # gpt2/prepare_data.py, gpt2/eval_hellaswag.py: streaming HF datasets
+tiktoken       # gpt2/prepare_data.py, gpt2/train.py: GPT-2 BPE encoding
