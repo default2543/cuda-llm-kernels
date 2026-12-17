@@ -98,10 +98,18 @@ def estimate_val_loss(model, val_shard, args, device):
 def setup_precision(device):
     """fp16 + GradScaler on GPUs without bf16 tensor cores (e.g. the T4),
     bf16 (no scaler needed -- its exponent range matches fp32) elsewhere.
-    CPU falls back to plain fp32, no autocast."""
+    CPU falls back to plain fp32, no autocast.
+
+    torch.cuda.is_bf16_supported() only means "this device can hold a bf16
+    tensor" -- true on basically everything, since it just needs a cast, not
+    Tensor Core support. Actual bf16 Tensor Core acceleration needs Ampere or
+    later (compute capability >= 8.0); the T4 (Turing, 7.5) does not have it,
+    so is_bf16_supported() alone would wrongly pick bf16 there.
+    """
     if device.type != "cuda":
         return torch.float32, None
-    if torch.cuda.is_bf16_supported():
+    major, _ = torch.cuda.get_device_capability(device)
+    if major >= 8 and torch.cuda.is_bf16_supported():
         return torch.bfloat16, None
     return torch.float16, torch.cuda.amp.GradScaler()
 

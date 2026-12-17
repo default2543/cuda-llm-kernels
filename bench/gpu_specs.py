@@ -33,12 +33,15 @@ def peak_for(device_name: str):
 #   T4:  NVIDIA's T4 datasheet lists 65 TFLOPS FP16 Tensor Core directly.
 #   L4:  NVIDIA lists 242 TFLOPS FP16 Tensor Core *with* structural sparsity;
 #        121 here is that number halved, not a separately published dense figure.
-#   A10: ~125 TFLOPS FP16/BF16 dense, from third-party spec comparisons, not
-#        read directly off an NVIDIA datasheet in this repo.
+#   A10:  ~125 TFLOPS FP16/BF16 dense, from third-party spec comparisons, not
+#         read directly off an NVIDIA datasheet in this repo.
+#   A100: NVIDIA's A100 datasheet lists 312 TFLOPS FP16/BF16 Tensor Core dense
+#         (624 TFLOPS is the sparse-only figure) -- a Colab Pro/Pro+ GPU.
 GPU_FP16_SPECS = {
     "T4":   65.0,
     "L4":   121.0,
     "A10":  125.0,
+    "A100": 312.0,
 }
 
 
