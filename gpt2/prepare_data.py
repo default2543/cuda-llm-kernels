@@ -11,6 +11,14 @@ flat uint16 token ids, readable with numpy.memmap (see gpt2/train.py). Needs
 `datasets` and `tiktoken` (see requirements.txt).
 """
 
+import os
+
+# Must be set before huggingface_hub (pulled in by datasets below) is first
+# imported anywhere in the process: HF's xet download backend has a bug
+# where refreshing its connection info 404s on some repos/files, so disable
+# it up front and fall back to the regular HTTP download path.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+
 import argparse
 from pathlib import Path
 

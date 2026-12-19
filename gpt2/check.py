@@ -6,6 +6,14 @@ Downloads the GPT-2 weights on first use. Runs on the GPU if there is one.
 Exits with status 1 if any check fails.
 """
 
+import os
+
+# Must be set before huggingface_hub (pulled in by transformers below) is
+# first imported anywhere in the process: HF's xet download backend has a
+# bug where refreshing its connection info 404s on some repos/files, so
+# disable it up front and fall back to the regular HTTP download path.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+
 import sys
 import traceback
 from pathlib import Path
