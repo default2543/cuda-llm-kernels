@@ -71,7 +71,11 @@ def predict(model, rows, masks, device, block_size):
 
 
 def evaluate(model, device, block_size, limit=None):
-    ds = load_dataset("hellaswag", split="validation")
+    # Recent `datasets` versions dropped support for loading by the old bare
+    # canonical name ("hellaswag"); it now has to be the namespaced Hub repo
+    # id. Rowan/hellaswag mirrors the original dataset with the same schema
+    # (ctx, endings, label) used below.
+    ds = load_dataset("Rowan/hellaswag", split="validation")
     correct, total = 0, 0
     for i, example in enumerate(ds):
         if limit is not None and i >= limit:
