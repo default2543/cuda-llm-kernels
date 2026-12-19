@@ -329,7 +329,10 @@ def main():
     latest = find_latest_checkpoint(out_dir)
     if latest is not None:
         print(f"resuming from {latest}")
-        ckpt = torch.load(latest, map_location=device)
+        # weights_only=False: PyTorch >=2.6 defaults to True, which refuses to
+        # unpickle our GPT2Config class. Safe here since this checkpoint was
+        # written by this same script, not an untrusted download.
+        ckpt = torch.load(latest, map_location=device, weights_only=False)
         raw_model.load_state_dict(ckpt["model"])
         optimizer.load_state_dict(ckpt["optimizer"])
         if scaler is not None and ckpt["scaler"] is not None:

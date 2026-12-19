@@ -84,7 +84,10 @@ def evaluate(model, device, block_size, limit=None):
 
 
 def load_ours(checkpoint, device):
-    ckpt = torch.load(checkpoint, map_location=device)
+    # weights_only=False: PyTorch >=2.6 defaults to True, which refuses to
+    # unpickle our GPT2Config class. Safe here since this is a checkpoint
+    # gpt2/train.py wrote itself, not an untrusted download.
+    ckpt = torch.load(checkpoint, map_location=device, weights_only=False)
     model = GPT2(ckpt["config"]).to(device).eval()
     model.load_state_dict(ckpt["model"])
     return model, ckpt["config"].n_positions
