@@ -32,6 +32,37 @@ On Colab: Runtime → Change runtime type → T4 GPU, then in a cell:
 
 The first run of each kernel takes a minute while it compiles; later runs use the cache.
 
+## End-to-end GPT-2
+
+GPT-2 small (124M) written from scratch in plain PyTorch, with a KV cache, and checked
+against Hugging Face. It is the baseline the CUDA kernels will plug into. Walkthrough:
+[days/day-gpt2.md](days/day-gpt2.md).
+
+```bash
+python gpt2/check.py         # logits and greedy text match Hugging Face
+python bench/bench_gpt2.py   # tokens/sec and per-token latency, with and without the cache
+```
+
+**KV cache speedup:** _TBD_x (_TBD_ vs _TBD_ tok/s) on _TBD GPU_, batch 1, 256 tokens.
+
+<!-- After running bench_gpt2.py, commit the PNG and replace the line below with:
+![Per-token latency with and without the KV cache](bench/gpt2_latency.png) -->
+_Latency chart: to be added (`bench/gpt2_latency.png`)._
+
+## Post-training
+
+Starting from a `gpt2/train.py` checkpoint: SFT on Stanford Alpaca's ~52K instruction/response
+pairs, loss masked so only the response (not the instruction) is a training target. DPO on top
+of that is next. Walkthrough: [days/day-sft-gpt2.md](days/day-sft-gpt2.md).
+
+```bash
+python gpt2/prepare_sft_data.py
+python gpt2/train_sft.py --init_from <pretrain checkpoint>.pt
+```
+
+- [ ] SFT (instruction tuning)
+- [ ] DPO (preference tuning)
+
 ## Layout
 
 ```
