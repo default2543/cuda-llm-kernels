@@ -1,6 +1,7 @@
 """Plot gpt2/train.py's CSV log. Run from the repo root:
 
     python gpt2/plot_training.py /path/to/log.csv
+    python gpt2/plot_training.py --csv /path/to/log.csv   # equivalent
 
 Writes <log>_loss.png and <log>_tokens_per_sec.png next to the CSV.
 """
@@ -68,10 +69,14 @@ def plot_throughput(steps, tok_per_sec, mfu, out_path):
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("csv_path")
+    p.add_argument("csv_path", nargs="?", help="path to log.csv")
+    p.add_argument("--csv", dest="csv_path_flag", help="same as the positional csv_path")
     args = p.parse_args()
 
-    csv_path = Path(args.csv_path)
+    csv_path_str = args.csv_path_flag or args.csv_path
+    if csv_path_str is None:
+        p.error("the following arguments are required: csv_path (or --csv)")
+    csv_path = Path(csv_path_str)
     steps, train_loss, val_steps, val_loss, tok_per_sec, mfu = read_log(csv_path)
 
     loss_png = csv_path.with_name(csv_path.stem + "_loss.png")
