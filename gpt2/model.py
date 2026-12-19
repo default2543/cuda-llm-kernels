@@ -41,33 +41,19 @@ class CausalSelfAttention(nn.Module):
         (B, H, P + T, D). Return the cache even when kv_cache is None, since
         that is how the prompt prefill creates it.
         """
-        # TODO 1: get q, k and v, each split into heads.
-        #   c_attn output:      (B, T, 3C)
-        #   q, k, v:            (B, T, C) each
-        #   after heads:        (B, H, T, D) each
-        #   Is splitting C into (H, D) the same as reshaping straight to (B, H, T, D)?
 
         B, T, C = x.shape
         q, k, v = self.c_attn(x).split(self.n_embd, dim=2)
         q = q.view(B, T, self.n_head, self.head_dim).transpose(1, 2)
         k = k.view(B, T, self.n_head, self.head_dim).transpose(1, 2)
         v = v.view(B, T, self.n_head, self.head_dim).transpose(1, 2)
-        # TODO 2: add the past to k and v, if there is one.
-        #   past_k, past_v:     (B, H, P, D)
-        #   k, v:               (B, H, P + T, D)
-        #   q:                  (B, H, T, D)       why does q not need a past?
+
+        #allows pytorch to apply stuff (which is now (B,H,T,D) in parralel across batches)
 
         if kv_cache is not None:
             pastK, pastV = kv_cache
             k = torch.cat([pastK,k], dim = 2)
             v = torch.cat([pastV,v], dim = 2)
-            
-        # TODO 3: score every query against every key, scale, and mask.
-        #   scores:             (B, H, T, P + T)
-        #   The original Transformer paper says what to scale by, and why.
-        #   mask:               (T, P + T)
-        #   Which keys may each new query see? Draw it for P = 3, T = 2, then
-        #   check that your mask still works when P = 0.
 
         P = k.shape[2] - T
 
@@ -79,7 +65,14 @@ class CausalSelfAttention(nn.Module):
 
         mask = key_positions <= query_positions
 
-        mul1 = q @ k.transpose(-2, -1)
+        mul1 = q @ k.transpose(-2, -1) # how interesting key and query find each other
+
+        #query - what am i looking for 
+        # key - what do i contain
+
+        #dimensions-> (B,T,12) @ (B,12,T) -> (B,T,T)
+
+
         mul1 = mul1 / math.sqrt(self.head_dim)
         mul1 = mul1.masked_fill(~mask, float("-inf"))
 
@@ -132,14 +125,6 @@ class Block(nn.Module):
 
     def forward(self, x, kv_cache=None):
         """x: (B, T, C) -> ((B, T, C), new_cache)"""
-        # TODO: two sub-layers, each with a LayerNorm and a residual connection.
-        #   attention branch:   (B, T, C)    plus the new cache
-        #   x after branch 1:   (B, T, C)
-        #   MLP branch:         (B, T, C)
-        #   x after branch 2:   (B, T, C)
-        #   GPT-2 is "pre-LN". What does that say about what goes into each
-        #   sub-layer, and about what gets added back to what?
-
         normalized = self.ln_1(x)
         postAttn, newCache = self.attn(normalized,kv_cache)
         x = x + postAttn
@@ -154,9 +139,14 @@ class GPT2(nn.Module):
     def __init__(self, config: GPT2Config):
         super().__init__()
         self.config = config
-        self.wte = nn.Embedding(config.vocab_size, config.n_embd)
-        self.wpe = nn.Embedding(config.n_positions, config.n_embd)
-        self.h = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
+        self.wte = nn.Embedding(config.vocab_size, config.n_embd) # weights of token embeddings
+        self.wpe = nn.Embedding(config.n_positions, config.n_embd) # positional embeddings
+
+        # nn embedings is a wrapper for tensor
+
+        self.h = nn.ModuleList([Block(config) for _ in range(config.n_layer)]) # 
+
+
         self.ln_f = nn.LayerNorm(config.n_embd)
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
         self.lm_head.weight = self.wte.weight  # tied: one tensor, two uses
@@ -273,7 +263,20 @@ class GPT2(nn.Module):
         from transformers import GPT2LMHeadModel
 
         if isinstance(source, str):
-            source = GPT2LMHeadModel.from_pretrained(source)
+            # transformers' from_pretrained treats any string that happens to
+            # be an existing local directory (relative to cwd) as a local
+            # checkpoint path, never reaching the Hub. This repo's own
+            # package is a directory named "gpt2", so running from the repo
+            # root makes "gpt2" collide with that -- resolve to the actual
+            # cached Hub snapshot path first so there is no ambiguity.
+            import os
+
+            model_id = source
+            if os.path.isdir(model_id) and not os.path.isfile(os.path.join(model_id, "config.json")):
+                from huggingface_hub import snapshot_download
+
+                model_id = snapshot_download(source)
+            source = GPT2LMHeadModel.from_pretrained(model_id)
         hf_cfg = source.config
         config = GPT2Config(
             n_layer=hf_cfg.n_layer,
